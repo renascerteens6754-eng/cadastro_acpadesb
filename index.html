@@ -91,7 +91,7 @@
 
         .user-info { display: flex; align-items: center; gap: 15px; }
         .user-info span { color: #555; font-size: 14px; }
-        .user-info .user-name { font-weight: 600; color: #667eea; }
+        .user-info .user-name { font-weight: 600; color: #667eea; font-size: 16px; }
 
         .btn-logout {
             padding: 8px 15px;
@@ -282,7 +282,7 @@
             .search-bar input { width: 100%; }
             .form-row { grid-template-columns: 1fr; }
             .tab-btn { padding: 10px 20px; font-size: 14px; }
-            .user-info { width: 100%; justify-content: center; }
+            .user-info { width: 100%; justify-content: center; flex-wrap: wrap; }
             .login-box, .registro-box { margin: 20px; padding: 30px 20px; }
         }
     </style>
@@ -321,8 +321,14 @@
             <div id="registroError" class="error-message"></div>
             <div id="registroSuccess" class="success-message"></div>
             <form id="registroForm">
+
                 <div class="form-group-login">
-                    <label>Usuário *</label>
+                    <label>Nome Completo *</label>
+                    <input type="text" id="regNome" placeholder="Digite seu nome completo" required>
+                </div>
+
+                <div class="form-group-login">
+                    <label>Usuário (Login) *</label>
                     <input type="text" id="regUsername" placeholder="Escolha um nome de usuário (mínimo 3 caracteres)" required>
                 </div>
                 <div class="form-group-login">
@@ -377,7 +383,7 @@
             <div class="header">
                 <h1>📋 Sistema de Cadastro - ACPADESB</h1>
                 <div class="user-info">
-                    <span>👤 <span id="userName" class="user-name"></span></span>
+                    <span>👤 <span id="userName" class="user-name"></span> <small style="color:#999; font-size:12px;" id="userUsername"></small></span>
                     <span>🔖 <span id="userPerfil"></span></span>
                     <span>🏷️ <span id="userDepartamento" style="color: #667eea; font-weight: 600;"></span></span>
                     <span>⛪ <span id="userCongregacao" style="color: #667eea; font-weight: 600;"></span></span>
@@ -392,6 +398,7 @@
                 <button class="tab-btn active" data-tab="criancas" onclick="switchTab('criancas')">🧒 Crianças</button>
                 <button class="tab-btn" data-tab="adolescentes" onclick="switchTab('adolescentes')">🧑 Adolescentes</button>
                 <button class="tab-btn" data-tab="outros" onclick="switchTab('outros')">👥 Outros</button>
+                <button class="tab-btn" data-tab="diretoria" onclick="switchTab('diretoria')">⚖️ Diretoria</button>
                 <button class="tab-btn" data-tab="congregacoes" onclick="switchTab('congregacoes')">⛪ Congregações</button>
             </div>
 
@@ -402,6 +409,7 @@
                         <h2>Lista de Crianças</h2>
                         <div class="search-bar">
                             <input type="text" id="searchCriancas" placeholder="Buscar por nome..." onkeyup="buscarCriancas()">
+                            <button class="btn btn-primary" onclick="abrirModalPessoa(null, 'criancas')">➕ Adicionar</button>
                             <button class="btn btn-warning" onclick="migrarCriancas()" id="btnMigrar">🔄 Migrar para Adolescentes</button>
                         </div>
                     </div>
@@ -436,6 +444,7 @@
                         <h2>Lista de Adolescentes</h2>
                         <div class="search-bar">
                             <input type="text" id="searchAdolescentes" placeholder="Buscar por nome..." onkeyup="buscarAdolescentes()">
+                            <button class="btn btn-primary" onclick="abrirModalPessoa(null, 'adolescentes')">➕ Adicionar</button>
                         </div>
                     </div>
                     <div class="stats-card">
@@ -469,6 +478,7 @@
                         <h2>Lista de Outros</h2>
                         <div class="search-bar">
                             <input type="text" id="searchOutros" placeholder="Buscar por nome..." onkeyup="buscarOutros()">
+                            <button class="btn btn-primary" onclick="abrirModalPessoa(null, 'outros')">➕ Adicionar</button>
                         </div>
                     </div>
                     <div class="stats-card">
@@ -495,6 +505,41 @@
                 </div>
             </div>
 
+            <!-- Painel DIRETORIA -->
+            <div id="tab-diretoria" class="tab-content">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h2>Lista da Diretoria</h2>
+                        <div class="search-bar">
+                            <input type="text" id="searchDiretoria" placeholder="Buscar por nome..." onkeyup="buscarDiretoria()">
+                            <button class="btn btn-primary" onclick="abrirModalDiretoria(null)">➕ Adicionar</button>
+                        </div>
+                    </div>
+                    <div class="stats-card">
+                        <h3 id="totalDiretoria">0</h3>
+                        <p>Total de Membros</p>
+                    </div>
+                    <div class="table-wrapper">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nome</th>
+                                    <th>CPF</th>
+                                    <th>RG</th>
+                                    <th>Contato</th>
+                                    <th>Congregação</th>
+                                    <th>Endereço</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbodyDiretoria">
+                                <tr><td colspan="7" style="text-align: center;">Carregando...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
             <!-- Painel Congregações -->
             <div id="tab-congregacoes" class="tab-content">
                 <div class="panel">
@@ -502,6 +547,7 @@
                         <h2>Lista de Congregações</h2>
                         <div class="search-bar">
                             <input type="text" id="searchCongregacoes" placeholder="Buscar por nome..." onkeyup="buscarCongregacoes()">
+                            <button class="btn btn-primary" onclick="abrirModalCongregacao(null)">➕ Adicionar</button>
                         </div>
                     </div>
                     <div class="stats-card">
@@ -591,6 +637,53 @@
         </div>
     </div>
 
+    <!-- MODAL DIRETORIA -->
+    <div id="modalDiretoria" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalDiretoriaTitulo">Novo Membro da Diretoria</h2>
+                <button class="close-btn" onclick="fecharModal('modalDiretoria')">&times;</button>
+            </div>
+            <form id="formDiretoria">
+                <input type="hidden" id="diretoriaId">
+                <div class="form-group">
+                    <label>Nome Completo *</label>
+                    <input type="text" id="diretoriaNome" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>CPF</label>
+                        <input type="text" id="diretoriaCpf" maxlength="15" placeholder="000.000.000-00">
+                    </div>
+                    <div class="form-group">
+                        <label>RG</label>
+                        <input type="text" id="diretoriaRg">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Contato</label>
+                        <input type="text" id="diretoriaContato" maxlength="14" placeholder="(00) 00000-0000">
+                    </div>
+                    <div class="form-group">
+                        <label>Congregação</label>
+                        <select id="diretoriaCongregacao">
+                            <option value="">Selecione...</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Endereço</label>
+                    <input type="text" id="diretoriaEndereco">
+                </div>
+                <div class="form-actions">
+                    <button type="button" class="btn btn-danger" onclick="fecharModal('modalDiretoria')">Cancelar</button>
+                    <button type="submit" class="btn btn-primary">Salvar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="modalCongregacao" class="modal">
         <div class="modal-content">
             <div class="modal-header">
@@ -652,6 +745,7 @@
         let listaAdolescentes = [];
         let listaCriancas = [];
         let listaOutros = [];
+        let listaDiretoria = [];
         let listaCongregacoes = [];
         let abaAtual = 'criancas';
 
@@ -685,57 +779,62 @@
         }
 
         function aplicarRestricoesAcesso() {
-    if (!usuarioAtual) return;
+            if (!usuarioAtual) return;
 
-    const tabsContainer = document.getElementById('tabsContainer');
-    const btnCriancas = tabsContainer.querySelector('[data-tab="criancas"]');
-    const btnAdolescentes = tabsContainer.querySelector('[data-tab="adolescentes"]');
-    const btnOutros = tabsContainer.querySelector('[data-tab="outros"]');
-    const btnCongregacoes = tabsContainer.querySelector('[data-tab="congregacoes"]');
-    const btnNovo = document.getElementById('btnNovo');
-    const btnMigrar = document.getElementById('btnMigrar');
+            const tabsContainer = document.getElementById('tabsContainer');
+            const btnCriancas = tabsContainer.querySelector('[data-tab="criancas"]');
+            const btnAdolescentes = tabsContainer.querySelector('[data-tab="adolescentes"]');
+            const btnOutros = tabsContainer.querySelector('[data-tab="outros"]');
+            const btnDiretoria = tabsContainer.querySelector('[data-tab="diretoria"]');
+            const btnCongregacoes = tabsContainer.querySelector('[data-tab="congregacoes"]');
+            const btnNovo = document.getElementById('btnNovo');
+            const btnMigrar = document.getElementById('btnMigrar');
 
-    const perfil = usuarioAtual.perfil;
-    const departamento = normalizarDepartamento(usuarioAtual.departamento);
+            const perfil = usuarioAtual.perfil;
+            const departamento = normalizarDepartamento(usuarioAtual.departamento);
 
-    // Primeiro, garante que TODOS os botões fiquem visíveis por padrão
-    btnCriancas.style.display = 'inline-block';
-    btnAdolescentes.style.display = 'inline-block';
-    btnOutros.style.display = 'inline-block'; // <--- Mostra a aba Outros por padrão
-    btnCongregacoes.style.display = 'inline-block';
+            btnCriancas.style.display = 'inline-block';
+            btnAdolescentes.style.display = 'inline-block';
+            btnOutros.style.display = 'inline-block';
+            btnDiretoria.style.display = 'inline-block';
+            btnCongregacoes.style.display = 'inline-block';
 
-    btnNovo.style.display = 'inline-flex';
-    if (btnMigrar) btnMigrar.style.display = 'inline-flex';
+            btnNovo.style.display = 'inline-flex';
+            if (btnMigrar) btnMigrar.style.display = 'inline-flex';
 
-    // Agora aplica as regras específicas por perfil
-    if (perfil === 'lider local') {
-        if (departamento === 'infantil') {
-            btnAdolescentes.style.display = 'none';
-            btnOutros.style.display = 'none'; // Líder local Infantil não vê "Outros"
-            btnCongregacoes.style.display = 'none';
-            if (abaAtual !== 'criancas') switchTab('criancas');
-        } else if (departamento === 'adolescentes') {
-            btnCriancas.style.display = 'none';
-            btnOutros.style.display = 'none'; // Líder local Adolescente não vê "Outros"
-            btnCongregacoes.style.display = 'none';
-            if (abaAtual !== 'adolescentes') switchTab('adolescentes');
-        } else {
-            // Sem departamento, esconde tudo
-            btnCriancas.style.display = 'none';
-            btnAdolescentes.style.display = 'none';
-            btnOutros.style.display = 'none';
-            btnCongregacoes.style.display = 'none';
-            btnNovo.style.display = 'none';
-            notificar('Seu usuário não tem departamento válido. Contate o administrador.', 'error');
+            if (perfil === 'lider local') {
+                if (departamento === 'infantil') {
+                    btnAdolescentes.style.display = 'none';
+                    btnOutros.style.display = 'none';
+                    btnDiretoria.style.display = 'none';
+                    btnCongregacoes.style.display = 'none';
+                    if (abaAtual !== 'criancas') switchTab('criancas');
+                } else if (departamento === 'adolescentes') {
+                    btnCriancas.style.display = 'none';
+                    btnOutros.style.display = 'none';
+                    btnDiretoria.style.display = 'none';
+                    btnCongregacoes.style.display = 'none';
+                    if (abaAtual !== 'adolescentes') switchTab('adolescentes');
+                } else {
+                    btnCriancas.style.display = 'none';
+                    btnAdolescentes.style.display = 'none';
+                    btnOutros.style.display = 'none';
+                    btnDiretoria.style.display = 'none';
+                    btnCongregacoes.style.display = 'none';
+                    btnNovo.style.display = 'none';
+                    notificar('Seu usuário não tem departamento válido. Contate o administrador.', 'error');
+                }
+                if (btnMigrar) btnMigrar.style.display = 'none';
+            } else if (perfil === 'outro') {
+                btnNovo.style.display = 'none';
+                if (btnMigrar) btnMigrar.style.display = 'none';
+                // Se quiser que "outro" não veja diretoria, adicione aqui:
+                // btnDiretoria.style.display = 'none';
+            } else if (perfil === 'lider regional') {
+                if (btnMigrar) btnMigrar.style.display = 'none';
+            }
         }
-        if (btnMigrar) btnMigrar.style.display = 'none';
-    } else if (perfil === 'outro') {
-        btnNovo.style.display = 'none';
-        if (btnMigrar) btnMigrar.style.display = 'none';
-    } else if (perfil === 'lider regional') {
-        if (btnMigrar) btnMigrar.style.display = 'none';
-    }
-}
+
         // ======================================================
         // NAVEGAÇÃO LOGIN / REGISTRO
         // ======================================================
@@ -790,6 +889,7 @@
         async function criarConta(event) {
             event.preventDefault();
 
+            const nome = document.getElementById('regNome').value.trim();
             const username = document.getElementById('regUsername').value.trim();
             const perfil = document.getElementById('regPerfil').value;
             const departamento = document.getElementById('regDepartamento').value;
@@ -800,6 +900,10 @@
             document.getElementById('registroError').classList.remove('show');
             document.getElementById('registroSuccess').classList.remove('show');
 
+            if (!nome) {
+                showRegistroError('O nome é obrigatório');
+                return;
+            }
             if (!username || username.length < 3) {
                 showRegistroError('Usuário deve ter pelo menos 3 caracteres');
                 return;
@@ -826,6 +930,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
+                        nome,
                         username,
                         password,
                         confirmar_senha,
@@ -904,7 +1009,9 @@
                     showMainApp();
                     aplicarRestricoesAcesso();
                     carregarTodosDados();
-                    notificar(`Bem-vindo, ${usuarioAtual.username}!`, 'success');
+
+                    const nomeExibicao = usuarioAtual.nome || usuarioAtual.username;
+                    notificar(`Bem-vindo, ${nomeExibicao}!`, 'success');
                     return true;
                 } else {
                     showLoginError(data.message);
@@ -923,6 +1030,7 @@
             listaCriancas = [];
             listaAdolescentes = [];
             listaOutros = [];
+            listaDiretoria = [];
             listaCongregacoes = [];
             abaAtual = 'criancas';
             localStorage.removeItem('token');
@@ -956,6 +1064,7 @@
                     token = storedToken;
                     usuarioAtual = JSON.parse(localStorage.getItem('usuario') || '{}');
 
+                    usuarioAtual.nome = data.nome || usuarioAtual.nome;
                     usuarioAtual.perfil = data.perfil || usuarioAtual.perfil;
                     usuarioAtual.departamento = normalizarDepartamento(data.departamento) || normalizarDepartamento(usuarioAtual.departamento);
                     usuarioAtual.username = data.username || usuarioAtual.username;
@@ -980,7 +1089,10 @@
 
         function atualizarHeaderUsuario() {
             if (!usuarioAtual) return;
-            document.getElementById('userName').textContent = usuarioAtual.username || 'Usuário';
+
+            document.getElementById('userName').textContent = usuarioAtual.nome || 'Usuário';
+            document.getElementById('userUsername').textContent = usuarioAtual.username ? `(@${usuarioAtual.username})` : '';
+
             document.getElementById('userPerfil').textContent = perfilDisplay[usuarioAtual.perfil] || usuarioAtual.perfil || '';
 
             const deptEl = document.getElementById('userDepartamento');
@@ -1024,6 +1136,7 @@
             await carregarCriancas();
             await carregarAdolescentes();
             await carregarOutros();
+            await carregarDiretoria();
             await carregarCongregacoes();
             await carregarSelectCongregacoes();
         }
@@ -1047,6 +1160,9 @@
             } else if (abaAtual === 'outros') {
                 btnNovo.innerHTML = '➕ Novo Outro';
                 btnNovo.setAttribute('onclick', "abrirModalPessoa(null, 'outros')");
+            } else if (abaAtual === 'diretoria') {
+                btnNovo.innerHTML = '➕ Novo Membro';
+                btnNovo.setAttribute('onclick', "abrirModalDiretoria(null)");
             } else {
                 btnNovo.innerHTML = '➕ Nova Congregação';
                 btnNovo.setAttribute('onclick', "abrirModalCongregacao(null)");
@@ -1057,7 +1173,7 @@
             if (usuarioAtual?.perfil === 'lider local') {
                 const dep = normalizarDepartamento(usuarioAtual.departamento);
                 if (!dep) return;
-                if (aba === 'congregacoes' || aba === 'outros') return;
+                if (aba === 'congregacoes' || aba === 'outros' || aba === 'diretoria') return;
                 if (dep === 'infantil' && aba === 'adolescentes') return;
                 if (dep === 'adolescentes' && aba === 'criancas') return;
             }
@@ -1068,6 +1184,7 @@
             document.getElementById('tab-criancas').classList.remove('active');
             document.getElementById('tab-adolescentes').classList.remove('active');
             document.getElementById('tab-outros').classList.remove('active');
+            document.getElementById('tab-diretoria').classList.remove('active');
             document.getElementById('tab-congregacoes').classList.remove('active');
 
             if (aba === 'criancas') {
@@ -1079,6 +1196,9 @@
             } else if (aba === 'outros') {
                 document.querySelector('[data-tab="outros"]').classList.add('active');
                 document.getElementById('tab-outros').classList.add('active');
+            } else if (aba === 'diretoria') {
+                document.querySelector('[data-tab="diretoria"]').classList.add('active');
+                document.getElementById('tab-diretoria').classList.add('active');
             } else {
                 document.querySelector('[data-tab="congregacoes"]').classList.add('active');
                 document.getElementById('tab-congregacoes').classList.add('active');
@@ -1092,6 +1212,50 @@
                 'Authorization': `Bearer ${token}`,
                 ...options.headers
             };
+
+            const response = await fetch(url, { ...options, headers });
+
+            if (response.status === 401 && token) {
+                // Confirma a validade da sessão antes de encerrar o login.
+                try {
+                    const verificacao = await fetch(`${API_URL}/auth/verificar`, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    });
+
+                    let dados = {};
+                    try {
+                        dados = await verificacao.json();
+                    } catch (_) {
+                        dados = {};
+                    }
+
+                    if (!verificacao.ok || !dados.authenticated) {
+                        logout();
+                        throw new Error('Sessão expirada. Faça login novamente.');
+                    }
+
+                    // A sessão continua válida: não desloga por causa de uma
+                    // resposta 401 isolada de outro endpoint.
+                    throw new Error('Acesso não autorizado a esta operação.');
+                } catch (erro) {
+                    if (
+                        erro.message === 'Sessão expirada. Faça login novamente.' ||
+                        erro.message === 'Acesso não autorizado a esta operação.'
+                    ) {
+                        throw erro;
+                    }
+
+                    // Falha de rede ou indisponibilidade temporária não encerra
+                    // a sessão do usuário.
+                    console.error('Não foi possível confirmar a sessão:', erro);
+                    throw new Error('Falha temporária ao verificar a sessão. Tente novamente.');
+                }
+            }
+
+            return response;
+        };
             const response = await fetch(url, { ...options, headers });
             if (response.status === 401) {
                 logout();
@@ -1099,6 +1263,126 @@
             }
             return response;
         }
+
+        // ======================================================
+        // DIRETORIA
+        // ======================================================
+        async function carregarDiretoria() {
+            try {
+                const response = await fetchWithAuth(`${API_URL}/diretoria/`);
+                listaDiretoria = await response.json();
+                atualizarTabelaDiretoria();
+                document.getElementById('totalDiretoria').textContent = listaDiretoria.length;
+            } catch (error) {
+                console.error('Erro ao carregar diretoria:', error);
+                notificar('Erro ao carregar diretoria', 'error');
+            }
+        }
+
+        function atualizarTabelaDiretoria(dados = listaDiretoria) {
+            const tbody = document.getElementById('tbodyDiretoria');
+            if (dados.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">Nenhum membro cadastrado</td></tr>';
+                return;
+            }
+            tbody.innerHTML = dados.map(d => {
+                const acoesHtml = podeEditar()
+                    ? `<button class="btn-icon btn-edit" onclick="abrirModalDiretoria(${d.id})">✏️</button>
+                       <button class="btn-icon btn-delete" onclick="deletarDiretoria(${d.id})">🗑️</button>`
+                    : '<span style="color:#999;">—</span>';
+                return `
+                    <tr>
+                        <td>${d.nome || ''}</td>
+                        <td>${d.cpf || '-'}</td>
+                        <td>${d.rg || '-'}</td>
+                        <td>${d.contato || '-'}</td>
+                        <td>${d.congregacao || '-'}</td>
+                        <td>${d.endereco || '-'}</td>
+                        <td class="actions">${acoesHtml}</td>
+                    </tr>`;
+            }).join('');
+        }
+
+        function buscarDiretoria() {
+            const termo = document.getElementById('searchDiretoria').value.toLowerCase();
+            const filtrados = listaDiretoria.filter(d => d.nome && d.nome.toLowerCase().includes(termo));
+            atualizarTabelaDiretoria(filtrados);
+        }
+
+        function abrirModalDiretoria(id = null) {
+            if (!podeEditar()) {
+                notificar('Você não tem permissão para editar a diretoria.', 'error');
+                return;
+            }
+
+            document.getElementById('formDiretoria').reset();
+            document.getElementById('diretoriaId').value = '';
+
+            if (id) {
+                const item = listaDiretoria.find(x => x.id === id);
+                if (item) {
+                    document.getElementById('diretoriaId').value = item.id;
+                    document.getElementById('diretoriaNome').value = item.nome || '';
+                    document.getElementById('diretoriaCpf').value = item.cpf || '';
+                    document.getElementById('diretoriaRg').value = item.rg || '';
+                    document.getElementById('diretoriaContato').value = item.contato || '';
+                    document.getElementById('diretoriaCongregacao').value = item.congregacao || '';
+                    document.getElementById('diretoriaEndereco').value = item.endereco || '';
+                }
+                document.getElementById('modalDiretoriaTitulo').textContent = 'Editar Membro';
+            } else {
+                document.getElementById('modalDiretoriaTitulo').textContent = 'Novo Membro da Diretoria';
+            }
+            document.getElementById('modalDiretoria').classList.add('active');
+        }
+
+        async function deletarDiretoria(id) {
+            if (!podeEditar()) {
+                notificar('Você não tem permissão para excluir.', 'error');
+                return;
+            }
+            if (!confirm('Tem certeza que deseja deletar este membro?')) return;
+
+            try {
+                await fetchWithAuth(`${API_URL}/diretoria/${id}`, { method: 'DELETE' });
+                notificar('Membro deletado!', 'success');
+                carregarDiretoria();
+            } catch (error) {
+                notificar('Erro ao deletar', 'error');
+            }
+        }
+
+        document.getElementById('formDiretoria').addEventListener('submit', async function(e) {
+            e.preventDefault();
+
+            const id = document.getElementById('diretoriaId').value;
+            const data = {
+                nome: document.getElementById('diretoriaNome').value,
+                cpf: document.getElementById('diretoriaCpf').value,
+                rg: document.getElementById('diretoriaRg').value,
+                contato: document.getElementById('diretoriaContato').value,
+                congregacao: document.getElementById('diretoriaCongregacao').value,
+                endereco: document.getElementById('diretoriaEndereco').value
+            };
+
+            try {
+                const url = id ? `${API_URL}/diretoria/${id}` : `${API_URL}/diretoria/`;
+                const method = id ? 'PUT' : 'POST';
+                const response = await fetchWithAuth(url, { method, body: JSON.stringify(data) });
+
+                if (response.ok) {
+                    notificar(id ? 'Membro atualizado!' : 'Membro cadastrado!', 'success');
+                    fecharModal('modalDiretoria');
+                    carregarDiretoria();
+                } else {
+                    const erro = await response.text();
+                    throw new Error(`Erro ${response.status}: ${erro}`);
+                }
+            } catch (error) {
+                console.error('Erro ao salvar:', error);
+                notificar('Erro ao salvar: ' + error.message, 'error');
+            }
+        });
 
         // ======================================================
         // OUTROS
@@ -1296,10 +1580,19 @@
             try {
                 const response = await fetchWithAuth(`${API_URL}/congregacoes/`);
                 const congregacoes = await response.json();
-                const select = document.getElementById('pessoaCongregacao');
-                select.innerHTML = '<option value="">Selecione uma congregação...</option>';
+
+                // Atualiza o select do Modal Pessoas (Crianças, Adolescentes, Outros)
+                const selectPessoa = document.getElementById('pessoaCongregacao');
+                selectPessoa.innerHTML = '<option value="">Selecione uma congregação...</option>';
                 congregacoes.forEach(c => {
-                    select.innerHTML += `<option value="${c.nome}">${c.nome}</option>`;
+                    selectPessoa.innerHTML += `<option value="${c.nome}">${c.nome}</option>`;
+                });
+
+                // Atualiza o select do Modal Diretoria
+                const selectDiretoria = document.getElementById('diretoriaCongregacao');
+                selectDiretoria.innerHTML = '<option value="">Selecione...</option>';
+                congregacoes.forEach(c => {
+                    selectDiretoria.innerHTML += `<option value="${c.nome}">${c.nome}</option>`;
                 });
             } catch (error) {
                 console.error('Erro ao carregar congregações para select:', error);
@@ -1423,6 +1716,8 @@
         function abrirModal() {
             if (abaAtual === 'congregacoes') {
                 abrirModalCongregacao(null);
+            } else if (abaAtual === 'diretoria') {
+                abrirModalDiretoria(null);
             } else {
                 abrirModalPessoa(null, abaAtual);
             }

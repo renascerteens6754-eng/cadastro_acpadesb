@@ -43,6 +43,10 @@ def validar_senha(senha):
 # ======================================================
 # ROTA DE LOGIN
 # ======================================================
+
+
+
+
 @auth_bp.route("/login", methods=["POST", "OPTIONS"])
 def login():
     if request.method == "OPTIONS":
@@ -56,8 +60,6 @@ def login():
         username = data.get('username', '').strip()
         password = data.get('password', '')
 
-        print(f"📌 Usuário: {username}")
-
         if not username or not password:
             return jsonify({
                 "success": False,
@@ -65,11 +67,18 @@ def login():
             }), 400
 
         supabase = connect_db()
-        resp = supabase.table("usuario").select("*").eq("username", username).execute()
+
+        # BUSCAR USUÁRIO
+        resp = (
+            supabase.table("usuario")
+            .select("*")
+            .eq("username", username)
+            .execute()
+        )
+
         usuarios = resp.data or []
 
         if not usuarios:
-            print("❌ Usuário não encontrado")
             return jsonify({
                 "success": False,
                 "message": "Usuário ou senha inválidos"
@@ -78,33 +87,102 @@ def login():
         usuario = usuarios[0]
 
         senha_armazenada = usuario.get('password', '')
-        print(f"📌 Senha armazenada: {senha_armazenada}")
 
         if password != senha_armazenada:
-            print("❌ Senha incorreta")
             return jsonify({
                 "success": False,
                 "message": "Usuário ou senha inválidos"
             }), 401
 
-        perfil = usuario.get('perfil', 'outro')
-        departamento = usuario.get('departamento', '')
-        congregacao = usuario.get('congregacao', '') # <--- NOVO CAMPO AQUI
+        # DADOS DO USUÁRIO
+        perfil = usuario.get('perfil') or 'outro'
+        departamento = usuario.get('departamento') or ''
+        congregacao = usuario.get('congregacao') or ''
+        nome = (usuario.get('nome') or '').strip()
 
-        # Gerar token JWT
+        # ==================================================
+        # CADASTRAR OU ATUALIZAR NA TABELA DIRETORIA
+        # ==================================================
+        if nome:
+            try:
+                print(f"🔎 Consultando Diretoria: {nome}")
+
+                # CONSULTAR REGISTRO EXISTENTE
+                consulta = (
+                    supabase.table("diretoria")
+                    .select("id")
+                    .eq("nome", nome)
+                    .limit(1)
+                    .execute()
+                )
+
+                # PERFIL LOGO DEPOIS DO NOME
+                dados_diretoria = {
+                    "nome": nome,
+                    "perfil": perfil
+                }
+
+                if consulta.data:
+                    id_diretoria = consulta.data[0]["id"]
+
+                    supabase.table("diretoria").update(
+                        dados_diretoria
+                    ).eq("id", id_diretoria).execute()
+
+                    print(
+                        f"✅ Diretoria atualizada: {nome} - {perfil}"
+                    )
+
+                else:
+                    dados_diretoria["created_at"] = (
+                        datetime.now().isoformat()
+                    )
+
+                    resultado = supabase.table(
+                        "diretoria"
+                    ).insert(dados_diretoria).execute()
+
+                    if resultado.data:
+                        print(
+                            f"✅ Diretoria cadastrada: {nome} - {perfil}"
+                        )
+                    else:
+                        print("⚠️ INSERT não retornou nenhum registro.")
+
+            except Exception as erro_diretoria:
+                print(
+                    f"❌ ERRO AO CADASTRAR NA DIRETORIA: {erro_diretoria}"
+                )
+                print(traceback.format_exc())
+
+        else:
+            print(
+                f"⚠️ Usuário {username} não possui nome cadastrado. "
+                "Cadastro na Diretoria ignorado."
+            )
+
+        # ==================================================
+        # GERAR TOKEN JWT
+        # ==================================================
         token = jwt.encode({
             'id': usuario.get('id'),
             'username': usuario.get('username'),
+            'nome': nome,
             'perfil': perfil,
             'departamento': departamento,
-            'congregacao': congregacao, # <--- NOVO CAMPO AQUI
+            'congregacao': congregacao,
             'exp': datetime.utcnow() + timedelta(hours=8)
         }, SECRET_KEY, algorithm='HS256')
 
-        print(f"✅ Login bem-sucedido: {username} - Perfil: {perfil} - Departamento: {departamento or 'N/A'} - Congregação: {congregacao or 'N/A'}")
+        print(
+            f"✅ Login bem-sucedido: {username} - Perfil: {perfil}"
+        )
         print("=" * 50)
 
-        usuario_sem_senha = {k: v for k, v in usuario.items() if k != 'password'}
+        usuario_sem_senha = {
+            k: v for k, v in usuario.items()
+            if k != 'password'
+        }
 
         return jsonify({
             "success": True,
@@ -113,17 +191,17 @@ def login():
             "usuario": usuario_sem_senha,
             "perfil": perfil,
             "departamento": departamento,
-            "congregacao": congregacao # <--- NOVO CAMPO AQUI
+            "congregacao": congregacao
         }), 200
 
     except Exception as e:
         print(f"❌ ERRO NO LOGIN: {str(e)}")
         print(traceback.format_exc())
+
         return jsonify({
             "success": False,
             "message": f"Erro interno: {str(e)}"
         }), 500
-
 
 # ======================================================
 # ROTA PARA CRIAR CONTA (AUTO-REGISTRO)
@@ -142,11 +220,13 @@ def criar_conta():
         username = data.get('username', '').strip()
         password = data.get('password', '')
         confirmar_senha = data.get('confirmar_senha', '')
+        nome = data.get('nome', '').strip() # <--- NOVO CAMPO AQUI
         perfil = data.get('perfil', 'outro')
         departamento = data.get('departamento', '')
-        congregacao = data.get('congregacao', '') # <--- NOVO CAMPO AQUI
+        congregacao = data.get('congregacao', '')
 
         print(f"📌 Usuário solicitado: {username}")
+        print(f"📌 Nome: {nome}")
         print(f"📌 Perfil solicitado: {perfil}")
         print(f"📌 Departamento solicitado: {departamento}")
         print(f"📌 Congregação solicitada: {congregacao}")
@@ -156,6 +236,12 @@ def criar_conta():
             return jsonify({
                 "success": False,
                 "message": "Usuário e senha são obrigatórios"
+            }), 400
+
+        if not nome:
+            return jsonify({
+                "success": False,
+                "message": "O nome é obrigatório"
             }), 400
 
         # Validar tamanho do username
@@ -218,9 +304,10 @@ def criar_conta():
         novo_usuario = {
             "username": username,
             "password": password,
+            "nome": nome, # <--- NOVO CAMPO AQUI
             "perfil": perfil,
             "departamento": departamento if departamento else None,
-            "congregacao": congregacao, # <--- NOVO CAMPO AQUI
+            "congregacao": congregacao,
             "created_at": datetime.now().isoformat()
         }
 
@@ -276,9 +363,10 @@ def verificar_token():
             "authenticated": True,
             "usuario_id": payload.get('id'),
             "username": payload.get('username'),
+            "nome": payload.get('nome', ''), # <--- NOVO CAMPO AQUI
             "perfil": payload.get('perfil'),
             "departamento": payload.get('departamento', ''),
-            "congregacao": payload.get('congregacao', '') # <--- NOVO CAMPO AQUI
+            "congregacao": payload.get('congregacao', '')
         }), 200
 
     except jwt.ExpiredSignatureError:
@@ -362,8 +450,8 @@ def listar_usuarios():
             return jsonify({"success": False, "message": "Token inválido"}), 401
 
         supabase = connect_db()
-        # Incluído congregacao no select
-        resp = supabase.table("usuario").select("id, username, perfil, departamento, congregacao, created_at").execute()
+        # Incluído nome no select
+        resp = supabase.table("usuario").select("id, username, nome, perfil, departamento, congregacao, created_at").execute()
 
         return jsonify({
             "success": True,
@@ -493,8 +581,8 @@ def listar_usuarios_por_departamento(departamento):
             }), 400
 
         supabase = connect_db()
-        # Incluído congregacao no select
-        resp = supabase.table("usuario").select("id, username, perfil, departamento, congregacao, created_at").eq("departamento", departamento).execute()
+        # Incluído nome no select
+        resp = supabase.table("usuario").select("id, username, nome, perfil, departamento, congregacao, created_at").eq("departamento", departamento).execute()
 
         return jsonify({
             "success": True,

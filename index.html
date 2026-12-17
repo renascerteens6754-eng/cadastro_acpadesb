@@ -524,6 +524,7 @@
                             <thead>
                                 <tr>
                                     <th>Nome</th>
+                                    <th>Perfil</th>
                                     <th>CPF</th>
                                     <th>RG</th>
                                     <th>Contato</th>
@@ -533,7 +534,7 @@
                                 </tr>
                             </thead>
                             <tbody id="tbodyDiretoria">
-                                <tr><td colspan="7" style="text-align: center;">Carregando...</td></tr>
+                                <tr><td colspan="8" style="text-align: center;">Carregando...</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -1212,46 +1213,15 @@
                 'Authorization': `Bearer ${token}`,
                 ...options.headers
             };
-
             const response = await fetch(url, { ...options, headers });
-
-            if (response.status === 401 && token) {
-                // Só encerra a sessão se a rota oficial confirmar que o token expirou.
-                try {
-                    const verificacao = await fetch(`${API_URL}/auth/verificar`, {
-                        method: 'GET',
-                        headers: {
-                            'Authorization': `Bearer ${token}`
-                        }
-                    });
-
-                    const dados = await verificacao.json().catch(() => ({}));
-
-                    if (!verificacao.ok || dados.authenticated !== true) {
-                        logout();
-                        throw new Error('Sessão expirada. Faça login novamente.');
-                    }
-
-                    // Token válido: o 401 pertence apenas à requisição original.
-                    throw new Error('Você não tem autorização para realizar esta operação.');
-                } catch (erro) {
-                    if (
-                        erro.message === 'Sessão expirada. Faça login novamente.' ||
-                        erro.message === 'Você não tem autorização para realizar esta operação.'
-                    ) {
-                        throw erro;
-                    }
-
-                    // Erro de rede ao verificar não deve derrubar a sessão.
-                    console.error('Falha ao verificar a sessão:', erro);
-                    throw new Error('Não foi possível verificar a sessão. Tente novamente.');
-                }
+            if (response.status === 401) {
+                logout();
+                throw new Error('Sessão expirada');
             }
-
             return response;
         }
 
-
+        // ======================================================
         // DIRETORIA
         // ======================================================
         async function carregarDiretoria() {
@@ -1269,7 +1239,7 @@
         function atualizarTabelaDiretoria(dados = listaDiretoria) {
             const tbody = document.getElementById('tbodyDiretoria');
             if (dados.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">Nenhum membro cadastrado</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center;">Nenhum membro cadastrado</td></tr>';
                 return;
             }
             tbody.innerHTML = dados.map(d => {
@@ -1280,6 +1250,7 @@
                 return `
                     <tr>
                         <td>${d.nome || ''}</td>
+                        <td>${d.perfil || '-'}</td>
                         <td>${d.cpf || '-'}</td>
                         <td>${d.rg || '-'}</td>
                         <td>${d.contato || '-'}</td>

@@ -43,10 +43,6 @@ def validar_senha(senha):
 # ======================================================
 # ROTA DE LOGIN
 # ======================================================
-
-
-
-
 @auth_bp.route("/login", methods=["POST", "OPTIONS"])
 def login():
     if request.method == "OPTIONS":
@@ -60,6 +56,8 @@ def login():
         username = data.get('username', '').strip()
         password = data.get('password', '')
 
+        print(f"📌 Usuário: {username}")
+
         if not username or not password:
             return jsonify({
                 "success": False,
@@ -67,18 +65,11 @@ def login():
             }), 400
 
         supabase = connect_db()
-
-        # BUSCAR USUÁRIO
-        resp = (
-            supabase.table("usuario")
-            .select("*")
-            .eq("username", username)
-            .execute()
-        )
-
+        resp = supabase.table("usuario").select("*").eq("username", username).execute()
         usuarios = resp.data or []
 
         if not usuarios:
+            print("❌ Usuário não encontrado")
             return jsonify({
                 "success": False,
                 "message": "Usuário ou senha inválidos"
@@ -87,102 +78,35 @@ def login():
         usuario = usuarios[0]
 
         senha_armazenada = usuario.get('password', '')
+        print(f"📌 Senha armazenada: {senha_armazenada}")
 
         if password != senha_armazenada:
+            print("❌ Senha incorreta")
             return jsonify({
                 "success": False,
                 "message": "Usuário ou senha inválidos"
             }), 401
 
-        # DADOS DO USUÁRIO
-        perfil = usuario.get('perfil') or 'outro'
-        departamento = usuario.get('departamento') or ''
-        congregacao = usuario.get('congregacao') or ''
-        nome = (usuario.get('nome') or '').strip()
+        perfil = usuario.get('perfil', 'outro')
+        departamento = usuario.get('departamento', '')
+        congregacao = usuario.get('congregacao', '')
+        nome = usuario.get('nome', '') # <--- NOVO CAMPO AQUI
 
-        # ==================================================
-        # CADASTRAR OU ATUALIZAR NA TABELA DIRETORIA
-        # ==================================================
-        if nome:
-            try:
-                print(f"🔎 Consultando Diretoria: {nome}")
-
-                # CONSULTAR REGISTRO EXISTENTE
-                consulta = (
-                    supabase.table("diretoria")
-                    .select("id")
-                    .eq("nome", nome)
-                    .limit(1)
-                    .execute()
-                )
-
-                # PERFIL LOGO DEPOIS DO NOME
-                dados_diretoria = {
-                    "nome": nome,
-                    "perfil": perfil
-                }
-
-                if consulta.data:
-                    id_diretoria = consulta.data[0]["id"]
-
-                    supabase.table("diretoria").update(
-                        dados_diretoria
-                    ).eq("id", id_diretoria).execute()
-
-                    print(
-                        f"✅ Diretoria atualizada: {nome} - {perfil}"
-                    )
-
-                else:
-                    dados_diretoria["created_at"] = (
-                        datetime.now().isoformat()
-                    )
-
-                    resultado = supabase.table(
-                        "diretoria"
-                    ).insert(dados_diretoria).execute()
-
-                    if resultado.data:
-                        print(
-                            f"✅ Diretoria cadastrada: {nome} - {perfil}"
-                        )
-                    else:
-                        print("⚠️ INSERT não retornou nenhum registro.")
-
-            except Exception as erro_diretoria:
-                print(
-                    f"❌ ERRO AO CADASTRAR NA DIRETORIA: {erro_diretoria}"
-                )
-                print(traceback.format_exc())
-
-        else:
-            print(
-                f"⚠️ Usuário {username} não possui nome cadastrado. "
-                "Cadastro na Diretoria ignorado."
-            )
-
-        # ==================================================
-        # GERAR TOKEN JWT
-        # ==================================================
+        # Gerar token JWT
         token = jwt.encode({
             'id': usuario.get('id'),
             'username': usuario.get('username'),
-            'nome': nome,
+            'nome': nome, # <--- NOVO CAMPO AQUI
             'perfil': perfil,
             'departamento': departamento,
             'congregacao': congregacao,
             'exp': datetime.utcnow() + timedelta(hours=8)
         }, SECRET_KEY, algorithm='HS256')
 
-        print(
-            f"✅ Login bem-sucedido: {username} - Perfil: {perfil}"
-        )
+        print(f"✅ Login bem-sucedido: {username} - Perfil: {perfil} - Departamento: {departamento or 'N/A'} - Congregação: {congregacao or 'N/A'}")
         print("=" * 50)
 
-        usuario_sem_senha = {
-            k: v for k, v in usuario.items()
-            if k != 'password'
-        }
+        usuario_sem_senha = {k: v for k, v in usuario.items() if k != 'password'}
 
         return jsonify({
             "success": True,
@@ -197,11 +121,11 @@ def login():
     except Exception as e:
         print(f"❌ ERRO NO LOGIN: {str(e)}")
         print(traceback.format_exc())
-
         return jsonify({
             "success": False,
             "message": f"Erro interno: {str(e)}"
         }), 500
+
 
 # ======================================================
 # ROTA PARA CRIAR CONTA (AUTO-REGISTRO)
@@ -318,7 +242,44 @@ def criar_conta():
             print("=" * 50)
 
             usuario_criado = result.data[0]
-            usuario_sem_senha = {k: v for k, v in usuario_criado.items() if k != 'password'}
+
+            # ==================================================
+            # CADASTRAR NA TABELA DIRETORIA APÓS CRIAR A CONTA
+            # ==================================================
+            try:
+                dados_diretoria = {
+                    "nome": nome,
+                    "perfil": perfil,
+                    "created_at": datetime.now().isoformat()
+                }
+
+                resultado_diretoria = (
+                    supabase.table("diretoria")
+                    .insert(dados_diretoria)
+                    .execute()
+                )
+
+                if resultado_diretoria.data:
+                    print(
+                        f"✅ Membro cadastrado na Diretoria: {nome} - {perfil}"
+                    )
+                else:
+                    print(
+                        "⚠️ A conta foi criada, mas o INSERT na Diretoria "
+                        "não retornou registro."
+                    )
+
+            except Exception as erro_diretoria:
+                print(
+                    "❌ A conta foi criada, mas houve erro ao cadastrar "
+                    f"na Diretoria: {erro_diretoria}"
+                )
+                print(traceback.format_exc())
+
+            usuario_sem_senha = {
+                k: v for k, v in usuario_criado.items()
+                if k != 'password'
+            }
 
             return jsonify({
                 "success": True,

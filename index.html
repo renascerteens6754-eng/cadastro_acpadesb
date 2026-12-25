@@ -776,7 +776,68 @@
         function podeEditar() {
             if (!usuarioAtual) return false;
             const perfil = usuarioAtual.perfil;
-            return perfil === 'secretario' || perfil === 'lider local';
+            return perfil === 'secretario' ||
+                   perfil === 'secretario local' ||
+                   perfil === 'lider local';
+        }
+
+        function usuarioLocal() {
+            return ['secretario local', 'lider local'].includes(
+                (usuarioAtual?.perfil || '').toLowerCase()
+            );
+        }
+
+        function normalizarNomeCongregacao(nome) {
+            return String(nome || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .trim()
+                .replace(/\s+/g, ' ')
+                .toLowerCase();
+        }
+
+        function fixarCongregacaoPessoa(tipo) {
+            const select = document.getElementById('pessoaCongregacao');
+            if (!select || !usuarioAtual) return;
+
+            const deveFixar = usuarioLocal() &&
+                ['criancas', 'adolescentes'].includes(tipo);
+
+            if (!deveFixar) {
+                select.disabled = false;
+                select.required = false;
+                return;
+            }
+
+            const congregacaoUsuario = String(usuarioAtual.congregacao || '').trim();
+            const nomeNormalizado = normalizarNomeCongregacao(congregacaoUsuario);
+
+            // Procura a congregação do usuário entre as opções carregadas do banco.
+            const opcaoCorrespondente = Array.from(select.options).find(opcao =>
+                opcao.value &&
+                normalizarNomeCongregacao(opcao.value) === nomeNormalizado
+            );
+
+            select.required = true;
+
+            if (opcaoCorrespondente) {
+                select.value = opcaoCorrespondente.value;
+                select.disabled = true;
+            } else {
+                // Não cria uma congregação artificial nem permite escolher outra.
+                select.value = '';
+                select.disabled = true;
+                console.error(
+                    'A congregação vinculada ao usuário não foi encontrada na lista de congregações:',
+                    congregacaoUsuario
+                );
+                notificar(
+                    congregacaoUsuario
+                        ? `A congregação "${congregacaoUsuario}" não foi encontrada na lista cadastrada. Verifique o vínculo do usuário.`
+                        : 'Seu usuário não possui uma congregação vinculada.',
+                    'error'
+                );
+            }
         }
 
         function aplicarRestricoesAcesso() {
@@ -1552,6 +1613,10 @@
                 congregacoes.forEach(c => {
                     selectDiretoria.innerHTML += `<option value="${c.nome}">${c.nome}</option>`;
                 });
+
+                // Depois de carregar as opções do banco, localiza e fixa
+                // a congregação vinculada ao secretário/líder local.
+                fixarCongregacaoPessoa(document.getElementById('pessoaTipo').value);
             } catch (error) {
                 console.error('Erro ao carregar congregações para select:', error);
             }
@@ -1607,6 +1672,7 @@
             document.getElementById('pessoaId').value = '';
             const tipoAtual = tipo || abaAtual;
             document.getElementById('pessoaTipo').value = tipoAtual;
+            fixarCongregacaoPessoa(tipoAtual);
 
             document.getElementById('pessoaDataNasc').max = new Date().toISOString().split('T')[0];
 
@@ -1747,7 +1813,9 @@
                 contato: document.getElementById('pessoaContato').value,
                 nome_pai: document.getElementById('pessoaNomePai').value,
                 nome_mae: document.getElementById('pessoaNomeMae').value,
-                congregacao: document.getElementById('pessoaCongregacao').value,
+                congregacao: usuarioLocal() && ['criancas', 'adolescentes'].includes(tipo)
+                    ? usuarioAtual.congregacao
+                    : document.getElementById('pessoaCongregacao').value,
                 endereco: document.getElementById('pessoaEndereco').value
             };
 
